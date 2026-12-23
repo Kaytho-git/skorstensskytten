@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Skorstensskytten</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Ett litet julspel: en goblin, en pilbåge, 24 skorstenar och en sång som växer fram.">
+<meta property="og:title" content="Skorstensskytten">
+<meta property="og:description" content="En goblin, en pilbåge och 24 skorstenar. Varje hus du träffar tänder en takt av Stilla natt.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cpath d='M28 66C22 58 16 48 10 38c12 4 20 8 24 12 4-16 14-26 26-26s22 10 26 26c4-4 12-8 24-12-6 10-12 20-18 28z' fill='%237FB069'/%3E%3Cpath d='M30 70h60l-9 36H39z' fill='%232F6FED'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--natt:#07090D;--panel:#0F1626;--ljus:#E6ECF5;--dov:#A9B6CC;--bla:#2F6FED;--varm:#FFC46B}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--natt);color:var(--ljus);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+h1,h2,.rub{font-family:"Chakra Petch","IBM Plex Sans",sans-serif;font-weight:700;line-height:1.05;margin:0}
+button{font:600 16px "IBM Plex Sans",system-ui,sans-serif;min-height:44px;padding:0 18px;border:0;background:#1B2740;color:var(--ljus);cursor:pointer}
+button:hover{background:#263658}button.stor{background:var(--bla);color:#fff}button.stor:hover{background:#4a83f3}
+button:focus-visible{outline:3px solid var(--varm);outline-offset:2px}
+[hidden]{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;padding:14px 16px}
+#hud button{pointer-events:auto}
+#topp{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+#vem .rub{font-size:clamp(20px,3.4vw,30px)}#vem p{margin:4px 0 0;color:var(--dov)}
+#hoger{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:50%}
+#vind{padding:0 8px;font-weight:600;white-space:nowrap}
+#botten{position:absolute;left:16px;right:16px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+#rad{background:var(--panel);padding:10px 16px;max-width:640px;text-align:center;transition:opacity .3s}
+#rad:empty{opacity:0}
+#pilar{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}#pilar span{display:flex;gap:2px}
+#pilar i{font:600 13px/22px "IBM Plex Sans",sans-serif;width:22px;height:22px;text-align:center;background:#16203a;color:var(--natt)}
+#pilar i.nu{box-shadow:inset 0 0 0 2px var(--ljus)}#pilar i.ok{background:var(--varm)}
+.skarm{position:fixed;inset:0;overflow:auto;display:grid;padding:24px}
+#start{place-items:end start;background:linear-gradient(0deg,#07090Dee,#07090D00 75%)}
+#start>div{max-width:560px;padding:0 2vw 2vh}
+#start h1{font-size:clamp(34px,6.4vw,68px)}#start p{margin:14px 0 20px;font-size:17px}
+.knappar{display:flex;gap:10px;flex-wrap:wrap}
+#start small{display:block;margin-top:16px;color:var(--dov);font-size:14px}
+#slut{place-items:center;background:#07090Dcc}
+#slut>div{background:var(--ljus);color:#0b1220;padding:22px 24px;width:min(100%,480px)}
+#slut h2{font-size:30px}#slut p{margin:6px 0 12px}
+#slut table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+#slut td,#slut th{border:1px solid #8c99b0;padding:3px 6px;text-align:center}#slut th{font-size:14px;text-align:center}
+#slut .knappar{margin-top:16px}#slut button:not(.stor){background:#cdd7e8;color:#0b1220}
+#hoppa{position:fixed;right:16px;top:14px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Spelplanen: dra bakåt för att spänna bågen, släpp för att skjuta"></canvas>
+<div id="hud" hidden>
+  <div id="topp"><div id="vem"><div class="rub" id="namn"></div><p id="vill"></p></div>
+  <div id="hoger"><span id="vind"></span><button id="ljud" aria-pressed="true">Ljud på</button><button id="meny">Meny</button></div></div>
+  <div id="botten"><div id="rad" role="status"></div><div id="pilar" aria-hidden="true"></div></div>
+</div>
+<div id="start" class="skarm"><div>
+  <h1>Skorstensskytten</h1>
+  <p>Tomtens släde har gått sönder. Goblinerna har 24 kakor, en ballong och en pilbåge. Skjut ner en kaka i varje skorsten, så tänds byn och sången kommer tillbaka, takt för takt.</p>
+  <div class="knappar"><button class="stor" id="fortsatt" hidden>Fortsätt</button><button class="stor" id="dagens">Dagens by</button><button id="ny">Slumpad by</button><button id="barn">Barnläge</button></div>
+  <small>Dra bakåt med mus eller finger och släpp. Tangentbord: piltangenter siktar, mellanslag skjuter. <span id="bast"></span></small>
+</div></div>
+<button id="hoppa" hidden>Till protokollet</button>
+<div id="slut" class="skarm" hidden><div>
+  <h2 id="srub"></h2><p id="stext"></p><table id="prot"></table>
+  <div class="knappar"><button class="stor" id="igen">Hör sången igen</button><button id="kopia">Kopiera resultat</button><button id="hem">Ny by</button></div>
+</div></div>
+<script>
+{
+'use strict';
+const $=id=>document.getElementById(id), c=$('c'), g=c.getContext('2d');
+const klamp=(v,a,b)=>Math.max(a,Math.min(b,v)), mix=(a,b,t)=>a+(b-a)*t, mjuk=t=>t*t*(3-2*t);
+const hex=h=>h[0]==='r'?h.match(/\d+/g).map(Number):[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const fargmix=(a,b,t)=>{const p=hex(a),q=hex(b);return `rgb(${p.map((v,i)=>Math.round(mix(v,q[i],t)))})`};
+const lugnt=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- Känslosiffror ---------- */
+const G=900, VMAX=1250, DRAG=210, DT=1/120, KANT=8;
+
+/* ---------- Byborna: vem, vad de får, vad som händer ---------- */
+const FOLK=[
+['Sotaren Bertil','en lussekatt','Bertil lyste upp. Skorstenen var förstås redan sotad.'],
+['Familjen Frost','sex pepparkakor','Alla fem tog en. Ingen vill säga vem som tog den sjätte.'],
+['Gumman Gren','en mjuk pepparkaka','Hon låtsades sova tills den hade svalnat.'],
+['Tvillingarna Alm','två likadana muffins','De bytte med varandra. För säkerhets skull.'],
+['Slöjdläraren Kjell','ett wienerbröd','Han mätte det först. Nittio grader i alla hörn.'],
+['Hunden Bosse','ett kex med glasyr','Svansen slog i väggarna i tre minuter.'],
+['Nattsköterskan Amina','en kanelbulle','Den låg på bordet när passet var slut. Fortfarande varm.'],
+['Bröderna Berg','en burk schackrutor','De spelade om den sista. Det blev remi.'],
+['Mjölnaren Tyra','ett vörtbröd','Mjölet kände hon igen direkt.'],
+['Bibliotekarien Sten','en påse drömmar','Han åt dem tyst. Väldigt tyst.'],
+['Tant Agda, 97 år','en liten prinsesstårta','Nittiosju jular, och den första med leverans uppifrån.'],
+['Kyrkokören','en saffranslängd','Kantorn tog ton. Och en skiva till.'],
+['Brevbäraren Olle','en kaka med hans namn på','Han är van att lämna saker. Inte att få dem.'],
+['Nyinflyttade Samira','en välkomsttårta','Nu vet hon vad alla grannar heter. Det stod i glasyren.'],
+['Katten på nummer 15','en sardinbakelse','Katten såg på den. Sedan på dig. Sedan åt den.'],
+['Snickar-Eva','en julstubbe','Hon räknade årsringarna. Den var från i dag.'],
+['Farfar Nils','en rulltårta','Han skar två bitar och ställde den ena vid farmors stol.'],
+['Fyrvaktaren Egon','sju sorters kakor','Han blinkade tack. Två korta, en lång.'],
+['Kim som spelar hela natten','en fyrkantig chokladkaka','”En runda till”, sa Kim. Klockan var tre.'],
+['Bagaren Rut','något som någon annan har bakat','Det hade aldrig hänt förut.'],
+['Kungen på slottet','samma bulle som alla andra','”Äntligen”, sa kungen.'],
+['Arge grannen Göte','en mycket seg kola','Han kunde inte klaga förrän på annandagen.'],
+['Huset där ingen bor','en kaka ändå','Någon tände ljuset. Vi frågar inte vem.'],
+['Tomten','den sista kakan i säcken','I alla år har han klättrat ner genom skorstenar. Det här är första gången något har kommit till honom.']];
+const MISS=['Bom! Men fåglarna tackar.','Nära skjuter ingen kaka.','Någon får sopa taket i morgon.','Goblinen skyller på vinden.','Det där var en provpil. Säger vi.','Snön fick också jul.'];
+const LANDM={8:'kvarn',11:'kyrka',17:'fyr',20:'slott',23:'slade'};
+const LBREDD={kvarn:170,kyrka:120,fyr:120,slott:260,slade:150}, LHOJD={kvarn:270,kyrka:380,fyr:350,slott:330,slade:40};
+
+/* ---------- Slump med frö ---------- */
+const slump=fro=>{let a=0;for(const t of String(fro))a=Math.imul(a^t.charCodeAt(0),2654435761)>>>0;
+  return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+const idag=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+
+/* ---------- Byn ---------- */
+const VAGG=['#7A2A33','#8A6A35','#3F5A78','#4C6350','#6E5668','#7D7668'];
+function byggBy(fro,barn){
+  const r=slump(fro), val=a=>a[Math.floor(r()*a.length)];
+  const by={fro,barn,namn:val(['Frost','Snö','Gran','Kak','Lykt','Vinter','Räv','Smul','Norr','Tomte'])+val(['boda','köping','hult','torp','ryd','sele','fors','by']),hus:[],gubbar:[],trad:[]};
+  let x=0,forra=-1;
+  for(let i=0;i<24;i++){
+    const lm=LANDM[i]||'', koja=i===5, liten=i===23;
+    const w=koja?84:liten?150:130+r()*80, h=koja?52:liten?80:90+r()*(lm?30:110), rh=koja?34:50+r()*45;
+    let f;do f=Math.floor(r()*VAGG.length);while(f===forra);forra=f;
+    const cw=barn?46:Math.round(mix(31,19,i/23)), cx=(koja?0:(r()-.5)*w*.35), topp=-(h+rh+(koja?40:liten?70:18+r()*46));
+    const hus={i,x,w,h,rh,cw,cx,topp,lm,farg:i===22?'#474c58':VAGG[f],lys:0,fonster:[],kakor:[]};
+    const kol=koja?1:w>165?3:2, van=h>150?2:1;
+    for(let a=0;a<kol;a++)for(let b=0;b<van;b++)hus.fonster.push([(a-(kol-1)/2)*w/(kol+.3),-h+26+b*62-(koja?8:0),koja?18:26,koja?20:32,r()]);
+    hus.lx=w/2+26;
+    x+=600+r()*90+(lm?LBREDD[lm]+30:0);
+    by.hus.push(hus);
+  }
+  by.hus.forEach((u,i)=>{
+    const mal=u.x+u.cx, dist=barn?380+r()*110:400+r()*120+i*8;
+    u.bx=mal-dist;
+    let alt=-u.topp+50+r()*120;
+    for(const o of by.hus){
+      if(Math.abs(o.x-u.bx)<o.w/2+100)alt=Math.max(alt,-o.topp+75);
+      if(o.lm&&u.bx>o.x+o.lx-100&&u.bx<o.x+o.lx+LBREDD[o.lm]+100)alt=Math.max(alt,LHOJD[o.lm]+75);
+    }
+    u.by=-alt;
+    u.vind=barn||i<4?0:Math.round((r()*2-1)*(3+i*.22))*20;
+    u.gung=barn||i<8?5:8+i*.7;
+    u.uggla=!barn&&(i===15||i===18||i===21);
+    u.solid=solider(u);
+    if(i%4===2)by.gubbar.push({x:u.x+u.w/2+130+r()*60,traff:0});
+    for(let k=0;k<3;k++){const tx=u.x+u.w/2+(u.lm?LBREDD[u.lm]+50:40)+r()*260;by.trad.push([tx,50+r()*80])}
+  });
+  return by;
+}
+/* Allt som stoppar en pil, i husets egna mått: rutor och trianglar som punktlistor */
+function solider(u){
+  const {w,h,rh,cx,cw,topp,lx,lm}=u, s=[], ruta=(x,y,b,hh,t)=>s.push({t,p:[[x,y],[x+b,y],[x+b,y+hh],[x,y+hh]]});
+  ruta(-w/2,-h,w,h,'vagg');
+  s.push({t:'tak',p:[[-w/2-14,-h],[0,-h-rh],[w/2+14,-h]]});
+  ruta(cx-cw-KANT,topp,2*(cw+KANT),rh*.8-h-topp-rh*.4+h,'skorsten');
+  if(lm==='kyrka'){ruta(lx,-270,90,270,'torn');s.push({t:'torn',p:[[lx-8,-270],[lx+45,-380],[lx+98,-270]]})}
+  if(lm==='kvarn')s.push({t:'torn',p:[[lx+10,0],[lx+32,-200],[lx+98,-200],[lx+120,0]]});
+  if(lm==='fyr')s.push({t:'torn',p:[[lx,0],[lx+18,-290],[lx+72,-290],[lx+90,0]]});
+  if(lm==='slott'){ruta(lx,-240,60,240,'torn');ruta(lx+60,-150,120,150,'torn');ruta(lx+180,-280,60,280,'torn')}
+  return s;
+}
+const iPoly=(x,y,p)=>{let inne=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[d,e]=p[j];if((b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a)inne=!inne}return inne};
+
+/* Ett steg i pilens flykt. Svarar med vad den träffade, eller ''. Provet i tools/ använder samma. */
+function steg(p,by,u){
+  const fy=p.y;p.vx+=u.vind*DT;p.vy+=G*DT;p.x+=p.vx*DT;p.y+=p.vy*DT;
+  const mx=u.x+u.cx;
+  if(p.vy>0&&fy<u.topp&&p.y>=u.topp){const d=Math.abs(p.x-mx);if(d<=u.cw){p.d=d/u.cw;return'mal'}if(d<=u.cw+KANT)return'kant'}
+  for(const o of by.hus){if(Math.abs(p.x-o.x)>620)continue;
+    for(const s of o.solid)if(iPoly(p.x-o.x,p.y,s.p)){p.hus=o;return s.t}}
+  for(const s of by.gubbar)if(!s.traff&&Math.abs(p.x-s.x)<22&&p.y>-78){s.traff=1;return'gubbe'}
+  return p.y>=0?'mark':'';
+}
+const poang=(d,miss)=>Math.max(1,(d<.3?10:d<.55?9:d<.8?8:7)-2*miss);
+
+/* ---------- Musik: Stilla natt har 24 takter. Varje hus äger en. ---------- */
+/* [halvtoner från C, längd i åttondelar] */
+const TAKT=[[[7,3],[9,1],[7,2]],[[4,6]],[[7,3],[9,1],[7,2]],[[4,6]],[[14,4],[14,2]],[[11,6]],[[12,4],[12,2]],[[7,6]],
+[[9,4],[9,2]],[[12,3],[11,1],[9,2]],[[7,3],[9,1],[7,2]],[[4,6]],[[9,4],[9,2]],[[12,3],[11,1],[9,2]],[[7,3],[9,1],[7,2]],[[4,6]],
+[[14,4],[14,2]],[[17,3],[14,1],[11,2]],[[12,6]],[[16,6]],[[12,2],[7,2],[4,2]],[[7,3],[5,1],[2,2]],[[0,6]],[[0,6]]];
+const ACK='CCCCGGCCFFCCFFCCGGCCCGCC', TON={C:[0,4,7],F:[5,9,12],G:[-5,2,5]}, ATT=.3, TL=ATT*6;
+const L={ctx:null,ut:null,bak:null,pa:true,nasta:0,takt:0,final:false};
+function ljudStart(){
+  if(!L.ctx){try{L.ctx=new (window.AudioContext||window.webkitAudioContext)()}catch{return}
+    L.ut=L.ctx.createGain();L.ut.gain.value=L.pa?.5:0;L.ut.connect(L.ctx.destination);
+    L.bak=L.ctx.createGain();L.bak.gain.value=.55;L.bak.connect(L.ut);L.nasta=L.ctx.currentTime+.3}
+  L.ctx.resume?.();
+}
+function ton(st,nar,langd,styrka,typ,till){
+  if(!L.ctx)return;const f=261.63*2**(st/12),a=L.ctx;
+  for(const[m,v]of typ==='klocka'?[[1,1],[2,.35],[4.02,.14]]:[[1,1]]){
+    const o=a.createOscillator(),v2=a.createGain();o.type=typ==='klocka'?'sine':typ;o.frequency.value=f*m;
+    v2.gain.setValueAtTime(0,nar);v2.gain.linearRampToValueAtTime(styrka*v,nar+.012);v2.gain.exponentialRampToValueAtTime(.0004,nar+langd);
+    o.connect(v2);v2.connect(till||L.ut);o.start(nar);o.stop(nar+langd+.05)}
+}
+function brus(langd,styrka,frek){
+  if(!L.ctx)return;const a=L.ctx,b=a.createBuffer(1,a.sampleRate*langd|0,a.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;
+  const s=a.createBufferSource(),f=a.createBiquadFilter(),v=a.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=frek;v.gain.value=styrka;s.connect(f);f.connect(v);v.connect(L.ut);s.start();
+}
+function spelaTakt(n,nar,styrka,till){let t=nar;for(const[st,l]of TAKT[n]){ton(st+12,t,l*ATT+1.1,styrka,'klocka',till);t+=l*ATT}}
+function ackomp(n,nar,full){const k=TON[ACK[n]];ton(k[0]-12,nar,TL,.13,'triangle',L.bak);
+  if(full)[0,1,2,1,2,1].forEach((s,i)=>ton(k[s],nar+i*ATT,.9,.05,'sine',L.bak))}
+function musik(){
+  if(!L.ctx||L.ctx.state!=='running'||!S.by)return;
+  if(L.nasta<L.ctx.currentTime)L.nasta=L.ctx.currentTime+.1;
+  while(L.nasta<L.ctx.currentTime+.35){
+    if(L.final){if(L.takt>=24)return;spelaTakt(L.takt,L.nasta,.24);ackomp(L.takt,L.nasta,true)}
+    else{const langd=klamp(Math.ceil(S.i/4)*4,4,24),n=L.takt%langd,tand=S.by.hus[n].lys>0;
+      ackomp(n,L.nasta,tand);if(tand)spelaTakt(n,L.nasta,.09,L.bak);L.takt=(n+1)%langd-1}
+    L.takt++;L.nasta+=TL}
+}
+setInterval(musik,100);
+
+/* ---------- Spelets läge ---------- */
+const S={lage:'start',by:null,i:0,miss:0,pilar:[],flyg:null,spar:null,sikte:null,tid:0,cam:{x:0,z:1},bal:{x:0,y:-400},fran:null,res:0,partiklar:[],flingor:[],fast:[],vantar:0,ugglaKaka:0,mane:false,final:0,puls:[]};
+const lagra=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('skytten.'+k));v===null?localStorage.removeItem('skytten.'+k):localStorage.setItem('skytten.'+k,JSON.stringify(v))}catch{return null}};
+let W=0,H=0;
+function matt(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);
+  S.flingor=Array.from({length:lugnt?40:Math.min(220,W*H/6000|0)},()=>[Math.random()*W,Math.random()*H,.4+Math.random()*1.2])}
+addEventListener('resize',matt);
+const rad=t=>$('rad').textContent=t;
+function hud(){
+  const u=S.by.hus[S.i];if(!u)return;const f=FOLK[S.i];
+  $('namn').textContent=`${S.i+1}. ${f[0]}`;$('vill').textContent=`Ska ha ${f[1]}`;
+  const v=Math.abs(u.vind/20);$('vind').textContent=v?(u.vind>0?`Vind ${v} m/s →`:`← Vind ${v} m/s`):'Vindstilla';
+  let ut='';for(let s=0;s<8;s++){ut+='<span>';for(let k=0;k<3;k++){const n=s*3+k,p=S.pilar[n];ut+=`<i class="${p?'ok':n===S.i?'nu':''}">${p?p.x?'X':p.p:''}</i>`}ut+='</span>'}
+  $('pilar').innerHTML=ut;
+}
+const kameraFor=u=>{const mal=u.x+u.cx,vh=u.lm?LBREDD[u.lm]*.6:0,span=mal-u.bx+(W<H?230:430)+vh;const z=Math.min(W/span,H/860,H*(W<H?.76:.84)/(290-u.by));return{x:(u.bx+mal+vh)/2,z}};
+function borja(fro,barn,sparat){
+  S.by=byggBy(fro,barn);S.pilar=sparat?.pilar||[];S.i=S.pilar.length;S.miss=sparat?.miss||0;S.fast=[];S.flyg=S.spar=S.sikte=null;S.mane=false;S.partiklar=[];S.puls=[];
+  S.by.hus.forEach((u,i)=>u.lys=i<S.i?1:0);
+  $('start').hidden=$('slut').hidden=$('hoppa').hidden=true;$('hud').hidden=false;L.final=false;L.takt=0;
+  if(S.i>=24)return finalen();
+  const u=S.by.hus[S.i];S.bal={x:u.bx-500,y:u.by-150};S.cam={...kameraFor(u)};S.cam.x-=250;flytta();
+  rad(S.i?`Välkommen tillbaka till ${S.by.namn}.`:`${S.by.namn}, julnatten. Dra bakåt, sikta ovanför skorstenen och släpp.`);
+}
+function flytta(){S.lage='res';S.res=0;S.fran={bal:{...S.bal},cam:{...S.cam}};S.spar=null;kb.v=-.7;kb.k=.6;hud()}
+function spara(){lagra('pagar',S.i<24?{fro:S.by.fro,barn:S.by.barn,pilar:S.pilar,miss:S.miss}:null)}
+const mynning=()=>({x:S.bal.x+20,y:S.bal.y-34});
+function skjut(vx,vy){
+  if(S.lage!=='sikta'||Math.hypot(vx,vy)<150)return;
+  const m=mynning();S.flyg={...m,vx,vy,spar:[[m.x,m.y]],n:0};S.lage='flyg';S.sikte=null;rad('');
+  brus(.16,.5,1800);ton(-14,L.ctx?.currentTime||0,.25,.25,'triangle');
+}
+const snofnask=(x,y,n,farg='#E6ECF5')=>{for(let i=0;i<n;i++)S.partiklar.push({x,y,vx:(Math.random()-.5)*220,vy:-Math.random()*240,liv:1,farg,s:3+Math.random()*4})};
+function missad(text){S.miss++;S.lage='vanta';S.vantar=.7;S.spar=S.flyg.spar;S.flyg=null;rad(text);spara()}
+function landa(vad){
+  const p=S.flyg,u=S.by.hus[S.i];
+  if(vad==='mal'){
+    const x=p.d<.12&&!S.miss,po=poang(p.d,S.miss);S.pilar.push({p:po,x});u.lys=.01;S.flyg=null;S.spar=null;
+    snofnask(u.x+u.cx,u.topp,26,'#FFC46B');
+    if(L.ctx){L.bak.gain.setTargetAtTime(.12,L.ctx.currentTime,.05);L.bak.gain.setTargetAtTime(.55,L.ctx.currentTime+TL+.5,.6);spelaTakt(S.i,L.ctx.currentTime+.12,.26)}
+    rad(`${x?'Kryss! ':po===10?'Tia! ':''}${FOLK[S.i][2]}`);
+    S.i++;S.miss=0;S.lage='traff';S.vantar=S.i===24?6:3.2;const n=S.i;S.i--;hud();S.i=n;spara();return;
+  }
+  const o=p.hus,rot=Math.atan2(p.vy,p.vx);
+  if(vad!=='uggla'&&vad!=='gubbe'&&vad!=='borta')S.fast.push({x:p.x,y:Math.min(p.y,0),rot});
+  if(vad!=='borta')snofnask(p.x,p.y,12);
+  brus(.12,.5,500);
+  if(vad==='torn'&&o.lm==='kyrka'){const t=L.ctx?.currentTime||0;ton(-12,t,3.5,.4,'klocka');ton(-5,t+.7,3,.25,'klocka');return missad('Dong! Kyrkklockan är vaken. Det är hela byn också.')}
+  if(vad==='torn'&&o.lm==='kvarn')return missad('Kvarnen maler vidare. Nu med kardemumma.');
+  if(vad==='torn'&&o.lm==='slott')return missad('Slottsvakten har beslagtagit kakan. Och ätit beviset.');
+  if(vad==='gubbe'){ton(5,L.ctx?.currentTime||0,.3,.2,'square');return missad('Snögubben tappade hatten men fick en kaka.')}
+  if(vad==='uggla'){S.ugglaKaka=1;const t=L.ctx?.currentTime||0;ton(-7,t,.3,.3,'sine');ton(-7,t+.4,.6,.3,'sine');return missad('Hoo! Ugglan tackar för kakan.')}
+  if(vad==='kant')return missad('Rakt i kanten! En handsbredd till.');
+  missad(MISS[(S.i*3+S.miss)%MISS.length]);
+}
+function ugglaPos(u){const m=(u.bx+u.x+u.cx)/2+60;return{x:m+Math.sin(S.tid*.8)*190,y:u.topp-110+Math.sin(S.tid*2.1)*26,v:Math.cos(S.tid*.8)}}
+function finalen(){
+  S.lage='final';S.final=-2.5;S.i=24;$('hud').hidden=true;$('hoppa').hidden=false;$('slut').hidden=true;
+  S.fran={cam:{...S.cam},bal:{...S.bal}};S.spar=null;
+  L.final=true;L.takt=0;if(L.ctx)L.nasta=L.ctx.currentTime+2.5;S.finalStart=L.ctx?.state==='running'?L.ctx.currentTime+2.5:null;
+}
+const summa=()=>S.pilar.reduce((a,p)=>a+p.p,0);
+function protokoll(){
+  S.lage='slut';L.final=false;L.takt=0;$('hoppa').hidden=true;$('slut').hidden=false;
+  const sum=summa(),x=S.pilar.filter(p=>p.x).length,k=S.by.barn?'bastB':'bast',forr=lagra(k)||0,rek=sum>forr;if(rek)lagra(k,sum);
+  $('srub').textContent=`${sum} av 240`;
+  $('stext').textContent=`Hela ${S.by.namn} lyser. ${x} kryss.${rek&&forr?` Nytt rekord, förut ${forr}.`:!rek?` Ditt rekord är ${forr}.`:''} God jul!`;
+  let t='<tr><th>Serie</th><th>1</th><th>2</th><th>3</th><th>Summa</th><th>Totalt</th></tr>',tot=0;
+  for(let s=0;s<8;s++){const r=S.pilar.slice(s*3,s*3+3),d=r.reduce((a,p)=>a+p.p,0);tot+=d;t+=`<tr><td>${s+1}</td>${r.map(p=>`<td>${p.x?'X':p.p}</td>`).join('')}<td>${d}</td><td>${tot}</td></tr>`}
+  $('prot').innerHTML=t;$('kopia').textContent='Kopiera resultat';$('igen').focus();
+}
+
+/* ---------- Styrning ---------- */
+const kb={v:-.7,k:.6};let drag=null;
+c.addEventListener('pointerdown',e=>{if(S.lage!=='sikta')return;drag={x:e.clientX,y:e.clientY};c.setPointerCapture(e.pointerId);S.sikte=null});
+c.addEventListener('pointermove',e=>{if(!drag)return;const dx=drag.x-e.clientX,dy=drag.y-e.clientY,l=Math.hypot(dx,dy);if(l<6){S.sikte=null;return}const k=Math.min(l/Math.min(DRAG,W*.45),1);S.sikte={vx:dx/l*k*VMAX,vy:dy/l*k*VMAX,k}});
+c.addEventListener('pointerup',()=>{if(drag&&S.sikte)skjut(S.sikte.vx,S.sikte.vy);drag=null;S.sikte=null});
+c.addEventListener('pointercancel',()=>{drag=null;S.sikte=null});
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;
+  if(e.key==='m'||e.key==='M')return $('ljud').click();
+  if(S.lage!=='sikta')return;const s=e.shiftKey?.2:1;
+  if(e.key==='ArrowUp')kb.v-=.03*s;else if(e.key==='ArrowDown')kb.v+=.03*s;else if(e.key==='ArrowRight')kb.k+=.015*s;else if(e.key==='ArrowLeft')kb.k-=.015*s;
+  else if(e.key===' '){e.preventDefault();if(S.sikte)skjut(S.sikte.vx,S.sikte.vy);return}else return;
+  e.preventDefault();kb.v=klamp(kb.v,-1.5,.6);kb.k=klamp(kb.k,.15,1);S.sikte={vx:Math.cos(kb.v)*kb.k*VMAX,vy:Math.sin(kb.v)*kb.k*VMAX,k:kb.k};
+});
+const startaMed=(f,b,s)=>{ljudStart();borja(f,b,s);document.activeElement?.blur()};
+$('dagens').onclick=()=>startaMed(idag(),false);
+$('ny').onclick=()=>startaMed('by'+Math.random(),false);
+$('barn').onclick=()=>startaMed('barn'+Math.random(),true);
+$('fortsatt').onclick=()=>{const s=lagra('pagar');s&&startaMed(s.fro,s.barn,s)};
+$('ljud').onclick=()=>{L.pa=!L.pa;if(L.ut)L.ut.gain.setTargetAtTime(L.pa?.5:0,L.ctx.currentTime,.03);$('ljud').textContent=L.pa?'Ljud på':'Ljud av';$('ljud').setAttribute('aria-pressed',L.pa);$('ljud').blur()};
+$('hoppa').onclick=protokoll;$('igen').onclick=()=>{ljudStart();finalen()};
+$('kopia').onclick=()=>{const t=`Skorstensskytten – ${S.by.namn}${S.by.barn?' (barnläge)':''}: ${summa()}/240\n`+Array.from({length:8},(_,s)=>S.pilar.slice(s*3,s*3+3).map(p=>p.x?'⭐':p.p>=9?'🟨':p.p>=7?'🟧':'🟦').join('')).join(' ');
+  navigator.clipboard?.writeText(t).then(()=>$('kopia').textContent='Kopierat',()=>$('kopia').textContent='Gick inte att kopiera')};
+function hem(){
+  S.lage='start';L.final=false;$('hud').hidden=$('slut').hidden=$('hoppa').hidden=true;$('start').hidden=false;
+  const p=lagra('pagar'),b=lagra('bast');$('fortsatt').hidden=!p;if(p)$('fortsatt').textContent=`Fortsätt vid hus ${p.pilar.length+1}`;$('dagens').className=p?'':'stor';
+  $('bast').textContent=b?`Ditt rekord: ${b} av 240.`:'';
+  S.by=byggBy('förstasidan',false);S.i=9;S.fast=[];S.flyg=S.spar=S.sikte=null;S.by.hus.forEach((u,i)=>u.lys=i%5===3?0:1);
+  const u=S.by.hus[8];S.cam=kameraFor(u);if(W>900)S.cam.x-=W*.33/S.cam.z;S.bal={x:u.bx,y:u.by-40};
+}
+$('meny').onclick=$('hem').onclick=hem;
+
+/* ---------- Uppdatering ---------- */
+let rest=0;
+function uppdatera(dt){
+  S.tid+=dt;
+  for(const u of S.by.hus)if(u.lys>0&&u.lys<1)u.lys=Math.min(1,u.lys+dt*.9);
+  for(const s of S.by.gubbar)if(s.traff>0)s.traff+=dt;
+  if(S.ugglaKaka>0)S.ugglaKaka=Math.max(0,S.ugglaKaka-dt/5);
+  S.partiklar=S.partiklar.filter(p=>(p.liv-=dt*.9)>0);for(const p of S.partiklar){p.vy+=420*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}
+  const u=S.by.hus[Math.min(S.i,23)];
+  if(S.lage==='start'){S.bal.y=S.by.hus[8].by-40+Math.sin(S.tid)*8}
+  if(S.lage==='res'){
+    S.res=Math.min(1,S.res+dt/2.1);const k=mjuk(S.res),m=kameraFor(u);
+    S.bal.x=mix(S.fran.bal.x,u.bx,k);S.bal.y=mix(S.fran.bal.y,u.by,k)-Math.sin(k*Math.PI)*110;
+    S.cam.x=mix(S.fran.cam.x,m.x,k);S.cam.z=mix(S.fran.cam.z,m.z,k);
+    if(S.res===1){S.lage='sikta';S.gt=0;if(S.i&&S.i%3===0&&!S.miss)rad(u.vind&&S.i<7?'Det blåser upp. Snön visar åt vilket håll.':'')}
+  }
+  if(['sikta','flyg','vanta'].includes(S.lage)){S.gt+=dt;S.bal.y=u.by+Math.sin(S.gt*1.25)*u.gung;const m=kameraFor(u);S.cam.x=mix(S.cam.x,m.x,.1);S.cam.z=mix(S.cam.z,m.z,.1)}
+  if(S.lage==='vanta'&&(S.vantar-=dt)<=0)S.lage='sikta';
+  if(S.lage==='traff'&&(S.vantar-=dt)<=0){S.i>=24?finalen():flytta()}
+  if(S.lage==='flyg'){
+    rest+=dt;
+    while(rest>=DT&&S.flyg){rest-=DT;const p=S.flyg;let v=steg(p,S.by,u);
+      if(++p.n%5===0)p.spar.push([p.x,p.y]);
+      if(!v&&u.uggla){const o=ugglaPos(u);if(Math.hypot(o.x-p.x,o.y-p.y)<30)v='uggla'}
+      if(!v&&(p.n>1200||p.x<u.bx-1500||p.x>u.x+2200))v='borta';
+      if(!v&&!S.mane){const m=manen(),s=skarm(p.x,p.y);if(Math.hypot(s[0]-m.x,s[1]-m.y)<m.r){S.mane=true;ton(19,L.ctx?.currentTime||0,2,.2,'klocka');landa('borta');S.miss--;spara();rad('Du träffade månen. Den smakar inte ost, men nu smakar den saffran.');break}}
+      if(v)landa(v)}
+  }else rest=0;
+  if(S.lage==='final'){
+    S.final=S.finalStart!=null?L.ctx.currentTime-S.finalStart:S.final+dt;
+    const t=klamp(S.final/TL,0,24),n=Math.min(23,Math.floor(t)),h=S.by.hus,z=Math.min(W/(W<H?900:1700),H/900);
+    const a=h[n],b=h[Math.min(23,n+1)],x=mix(a.x,b.x,mjuk(t-n>1?1:t-n)),inn=mjuk(klamp((S.final+2.5)/2.5,0,1));
+    S.cam.x=mix(S.fran.cam.x,x,inn);S.cam.z=mix(S.fran.cam.z,z,inn);S.bal.x=mix(S.fran.bal.x,x-60,inn);S.bal.y=mix(S.fran.bal.y,-455+Math.sin(S.tid)*10,inn);
+    if(S.final>=0&&S.final<24*TL&&S.puls[n]!==1){S.puls=[];S.puls[n]=1;const o=h[n];snofnask(o.x+o.cx,o.topp,18,'#FFC46B')}
+    if(S.final>24*TL+2.5)protokoll();
+  }
+}
+
+/* ---------- Bild ---------- */
+const markY=()=>H*(W<H?.76:.84);
+const skarm=(x,y)=>[(x-S.cam.x)*S.cam.z+W/2,y*S.cam.z+markY()];
+const manen=()=>({x:W*.76,y:H*.23,r:Math.min(W,H)*.075});
+const poly=(p,f)=>{g.fillStyle=f;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.fill()};
+const ruta=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(x,y,w,h)};
+const stjarnor=Array.from({length:130},(_,i)=>{const r=slump('s'+i);r();return[r(),r()*.7,r()<.2?3:2,r()*6]});
+function himmel(){
+  ['#0A1020','#0D1529','#111B34','#16233F','#1C2C4C'].forEach((f,i)=>ruta(0,H*[0,.24,.42,.57,.7][i],W,H,f));
+  for(const[x,y,s,f]of stjarnor){g.globalAlpha=.45+.4*Math.sin(S.tid*1.2+f);ruta((x*W-S.cam.x*.01%W+W)%W,y*H,s,s,'#E6ECF5')}
+  g.globalAlpha=1;
+  /* Norrskenet blir starkare ju fler hus som lyser */
+  const styrka=.05+.17*S.by.hus.reduce((a,u)=>a+u.lys,0)/24;
+  ['#5FD6A2','#4FA8E8','#8E7BEA'].forEach((f,b)=>{g.fillStyle=f;for(let i=0;i<90;i++){const x=i/90*W,k=Math.sin(i*.123+S.tid*.22+b*1.7),y=H*(.13+b*.06)+k*H*.05;
+    g.globalAlpha=styrka*(.55+.45*Math.sin(i*.27+S.tid*.5+b));g.fillRect(x,y,W/90+.5,H*(.15+.05*Math.sin(i*.4-S.tid*.3)))}});
+  g.globalAlpha=1;
+  const m=manen();g.fillStyle='#E6ECF5';g.beginPath();g.arc(m.x,m.y,m.r,0,7);g.fill();
+  g.fillStyle='#CBD5E6';for(const[a,b,r]of[[-.35,-.2,.2],[.3,.25,.26],[.1,-.5,.12]]){g.beginPath();g.arc(m.x+a*m.r,m.y+b*m.r,r*m.r,0,7);g.fill()}
+  if(S.mane){poly([[m.x-8,m.y+4],[m.x+8,m.y+4],[m.x+5,m.y+16],[m.x-5,m.y+16]],'#2F6FED');ruta(m.x-10,m.y-4,20,8,'#FFC46B')}
+}
+function berg(par,bas,hojd,steg,farg,fro){
+  const o=S.cam.x*par*S.cam.z,f=Math.floor(o/steg)-1,p=[[-9,H]];
+  for(let k=f;k*steg-o<W+steg*2;k++){const n=Math.abs(Math.sin(k*12.9898+fro)*43758.5)%1;p.push([k*steg-o,bas-hojd*(.25+.75*n)],[(k+.5)*steg-o,bas-hojd*.12])}
+  p.push([W+9,H]);poly(p,farg);
+}
+function gran(x,h,f='#14263A'){ruta(x-4,-12,8,12,'#0d1626');for(let i=0;i<3;i++){const y=-10-i*h*.26,b=h*(.34-i*.075);poly([[x-b,y],[x,y-h*.46],[x+b,y]],f);poly([[x-b*.35,y-h*.3],[x,y-h*.46],[x+b*.35,y-h*.3]],'#B9C7DD')}}
+function landmarke(u){
+  const x=u.lx,l=u.lys,mork=(f)=>fargmix(fargmix(f,'#0B1222',.62),f,l*.75),fon=fargmix('#0B1222','#FFC46B',l);
+  if(u.lm==='kyrka'){ruta(x,-270,90,270,mork('#C9CED8'));poly([[x-8,-270],[x+45,-380],[x+98,-270]],mork('#39485E'));ruta(x+43,-404,4,26,'#FFC46B');ruta(x+36,-396,18,4,'#FFC46B');
+    ruta(x+27,-246,36,46,'#0B1222');g.save();g.translate(x+45,-244);g.rotate(l?Math.sin(S.tid*3)*.25:0);poly([[-5,0],[5,0],[13,30],[-13,30]],'#D9A441');g.restore();ruta(x+36,-150,18,60,fon);ruta(x+30,-46,30,46,mork('#5B3A2A'))}
+  if(u.lm==='kvarn'){poly([[x+10,0],[x+32,-200],[x+98,-200],[x+120,0]],mork('#A08B6B'));poly([[x+26,-200],[x+65,-238],[x+104,-200]],mork('#7A2A33'));ruta(x+54,-120,22,30,fon);
+    g.save();g.translate(x+65,-190);g.rotate(S.tid*(.25+l*.5));for(let i=0;i<4;i++){g.rotate(Math.PI/2);ruta(-3,-104,6,104,'#8B96AB');ruta(3,-102,20,76,'#5C6980')}g.restore();ruta(x+59,-196,12,12,'#E6ECF5')}
+  if(u.lm==='fyr'){for(let i=0;i<5;i++){const a=i/5,b=(i+1)/5;poly([[x+18*a,-290*a],[x+18*b,-290*b],[x+90-18*b,-290*b],[x+90-18*a,-290*a]],mork(i%2?'#D8DEE8':'#A8323C'))}
+    ruta(x+10,-296,70,8,mork('#39485E'));ruta(x+26,-330,38,34,fon);poly([[x+18,-330],[x+45,-354],[x+72,-330]],mork('#A8323C'));
+    if(l>0){const v=Math.sin(S.tid*.9)*.35;g.save();g.translate(x+45,-313);g.globalAlpha=.16*l;for(const r of[0,Math.PI]){g.save();g.rotate(r+v);poly([[0,-6],[900,-110],[900,110],[0,6]],'#FFC46B');g.restore()}g.restore()}}
+  if(u.lm==='slott'){const s=mork('#8D93A3');ruta(x+60,-150,120,150,s);for(let i=0;i<4;i++)ruta(x+60+i*32,-164,20,14,s);
+    for(const[a,h]of[[0,240],[180,280]]){ruta(x+a,-h,60,h,s);poly([[x+a-8,-h],[x+a+30,-h-70],[x+a+68,-h]],mork('#2F6FED'));ruta(x+a+21,-h+34,18,34,fon);ruta(x+a+21,-h+110,18,34,fon)}
+    ruta(x+100,-62,40,62,mork('#5B3A2A'));ruta(x+78,-116,18,28,fon);ruta(x+144,-116,18,28,fon)}
+  if(u.lm==='slade'){g.save();g.translate(x+60,-8);g.rotate(.16);poly([[-55,-16],[60,-16],[50,-44],[0,-36],[-46,-58]],mork('#B3323E'));ruta(-60,-4,60,5,mork('#D9A441'));ruta(14,2,52,5,mork('#D9A441'));ruta(-36,-14,5,12,mork('#D9A441'));g.restore();ruta(x+118,-5,34,5,mork('#D9A441'))}
+}
+function hus(u){
+  g.save();g.translate(u.x,0);
+  const puls=S.lage==='final'&&S.puls[u.i]?1:0,l=u.lys,{w,h,rh,cx,cw,topp}=u;
+  const bl=l*(u.i%7===3&&l===1?1:.93+.07*Math.sin(S.tid*2.3+u.i)),vagg=fargmix(fargmix(u.farg,'#0B1222',.6),u.farg,l*(puls?1:.72)),tak=fargmix('#162036','#33415C',l),sno=fargmix('#93A4C2','#F2F5FA',l);
+  if(l>0){g.globalAlpha=(.1+puls*.13)*l;poly([[-w/2,0],[w/2,0],[w/2+90,70],[-w/2-90,70]],'#FFC46B');g.globalAlpha=1}
+  if(u.lm)landmarke(u);
+  /* Skorstenen: ytterväggar, mörk öppning, snökant */
+  const cy=-h-rh*.2;ruta(cx-cw-KANT,topp,2*(cw+KANT),cy-topp,fargmix('#4A3038','#8A4A48',l));
+  for(let y=topp+14;y<cy-8;y+=14)ruta(cx-cw-KANT,y,2*(cw+KANT),2,'#0B122255');
+  ruta(cx-cw,topp,2*cw,9,l>0?fargmix('#05070B','#FFC46B',l*.8):'#05070B');ruta(cx-cw-KANT-3,topp-5,KANT+3,8,sno);ruta(cx+cw,topp-5,KANT+3,8,sno);
+  ruta(-w/2,-h,w,h,vagg);
+  poly([[-w/2-14,-h],[0,-h-rh],[w/2+14,-h]],tak);
+  poly([[-w/2-14,-h],[0,-h-rh],[w/2+14,-h],[w/2-4,-h-3],[0,-h-rh+15],[-w/2+4,-h-3]],sno);
+  for(const[fx,fy,fw,fh,r]of u.fonster){
+    ruta(fx-fw/2-4,fy-4,fw+8,fh+8,fargmix('#29354e','#E6ECF5',l*.9));ruta(fx-fw/2,fy,fw,fh,fargmix('#0B1222',puls?'#FFE3AE':'#FFC46B',bl));
+    if(l>.6&&u.i!==22){const gx=fx+Math.sin(S.tid*(.7+r)+r*9)*fw*.22,hop=Math.abs(Math.sin(S.tid*(puls?5:2)+r*7))*3;g.fillStyle='#7A4A2A';g.beginPath();g.arc(gx,fy+fh-12-hop,4.5,0,7);g.fill();ruta(gx-6,fy+fh-8-hop,12,8+hop,'#7A4A2A')}
+    ruta(fx-1,fy,2,fh,fargmix('#29354e','#E6ECF5',l*.9));ruta(fx-fw/2-6,fy+fh+3,fw+12,4,sno);
+  }
+  if(u.i===5)poly([[-13,0],[-13,-18],[0,-28],[13,-18],[13,0]],'#0B1222');
+  /* Ljusslinga längs takfoten */
+  if(l>0)for(let k=0,n=Math.round(w/16);k<=n;k++){g.globalAlpha=l*(.5+.5*Math.sin(S.tid*3+k*2.1));ruta(-w/2+k*w/n-2,-h+3+Math.sin(k/n*Math.PI*3)**2*5,5,5,['#FFC46B','#E5525F','#5FD6A2','#6FA2FF'][k%4])}
+  g.globalAlpha=1;
+  if(l===1)for(let k=0;k<4;k++){const t=(S.tid*.22+k/4+u.i*.13)%1;g.globalAlpha=.24*(1-t);const s=9+t*24;ruta(cx-s/2+Math.sin(t*5+k)*9+u.vind*t*.25,topp-12-t*110,s,s,'#B9C7DD')}
+  g.globalAlpha=1;g.restore();
+}
+function snogubbe(s){g.save();g.translate(s.x,0);g.fillStyle='#C9D5E8';for(const[y,r]of[[-17,20],[-44,14],[-64,10]]){g.beginPath();g.arc(0,y,r,0,7);g.fill()}
+  ruta(-5,-67,3,3,'#07090D');ruta(3,-67,3,3,'#07090D');poly([[0,-63],[-14,-60],[0,-59]],'#E88A3A');ruta(-11,-55,22,5,'#E5525F');
+  const t=s.traff;g.translate(t?Math.min(t,.8)*50:0,t?Math.min(0,-190*t+300*t*t)*(t<.64?1:0)+(t>=.64?70:0):0);g.rotate(t?Math.min(t,.64)*9.8:0);ruta(-13,-75,26,4,'#07090D');ruta(-8,-90,16,16,'#07090D');g.restore()}
+function kaka(){poly([[-6,0],[6,0],[4,9],[-4,9]],'#2F6FED');ruta(-8,-5,16,6,'#F6D9E2');ruta(-5,-9,10,5,'#F6D9E2');ruta(-2,-12,4,4,'#E5525F')}
+function pil(x,y,rot){g.save();g.translate(x,y);g.rotate(rot);ruta(-40,-1.5,40,3,'#D9B27A');poly([[-42,-6],[-30,-1],[-30,1],[-42,6],[-37,0]],'#E5525F');poly([[4,0],[-5,-4],[-5,4]],'#E6ECF5');g.translate(-10,0);g.rotate(-rot);g.scale(1.15,1.15);kaka();g.restore()}
+function ballong(){
+  const{x,y}=S.bal,a=S.sikte,rot=a?Math.atan2(a.vy,a.vx):-.5,k=a?a.k:0;
+  g.save();g.translate(x,y);g.rotate(S.lage==='res'?Math.sin(S.res*Math.PI)*.07:Math.sin(S.tid*.8)*.012);
+  /* Ballongen är glasyren, korgen är formen och goblinen är toppen av kakan */
+  g.strokeStyle='#8B96AB';g.lineWidth=2;g.beginPath();for(const s of[-1,1]){g.moveTo(s*30,-8);g.lineTo(s*52,-112)}g.stroke();
+  const gl=['#F6D9E2','#EFC3D1','#F6D9E2','#EFC3D1'];
+  [[62,-112,46],[72,-150,44],[52,-186,40],[28,-216,34]].forEach(([b,yy,h],i)=>poly([[-b*.8,yy],[-b,yy-h*.4],[-b*.78,yy-h],[b*.78,yy-h],[b,yy-h*.4],[b*.8,yy]],gl[i]));
+  [[-42,-128,'#2F6FED'],[-8,-136,'#E5525F'],[34,-126,'#5FD6A2'],[-52,-170,'#FFC46B'],[14,-172,'#2F6FED'],[48,-166,'#E5525F'],[-24,-204,'#5FD6A2'],[22,-208,'#FFC46B'],[-4,-238,'#2F6FED']].forEach(([a,b,f])=>ruta(a,b,11,4,f));
+  g.fillStyle='#E5525F';g.beginPath();g.arc(0,-256,12,0,7);g.fill();
+  if(S.lage==='res'||S.lage==='final'){const f=12+Math.sin(S.tid*30)*5;poly([[-7,-94],[0,-94-f*1.6],[7,-94]],'#FFC46B')}ruta(-9,-94,18,6,'#8B96AB');
+  /* Goblinen */
+  ruta(-13,-22,26,24,'#7A2A33');
+  poly([[-19,-24],[-26,-34],[-40,-50],[-20,-42],[-13,-58],[0,-63],[13,-58],[20,-42],[40,-50],[26,-34],[19,-24]],'#7FB069');
+  poly([[-11,-44],[-1,-39],[-4,-35]],'#07090D');poly([[11,-44],[1,-39],[4,-35]],'#07090D');
+  poly([[-16,-54],[16,-54],[12,-68],[-20,-82],[-10,-66]],'#C93A46');ruta(-18,-57,36,6,'#F2F5FA');ruta(-25,-87,9,9,'#F2F5FA');
+  ruta(-17,-26,34,7,'#2F6FED');ruta(-20,-24,7,17,'#2F6FED');
+  poly([[-36,-6],[36,-6],[27,36],[-27,36]],'#2F6FED');g.globalAlpha=.4;for(const s of[-1,-.33,.33,1])poly([[s*24-2,-6],[s*24+2,-6],[s*18+2,36],[s*18-2,36]],'#07090D');g.globalAlpha=1;ruta(-39,-9,78,6,'#6FA2FF');
+  /* Bågen */
+  g.translate(20,-34);g.rotate(rot);const drag=k*20;g.strokeStyle='#D9B27A';g.lineWidth=4;g.beginPath();g.moveTo(-6,-32);g.lineTo(6,-18);g.lineTo(9,0);g.lineTo(6,18);g.lineTo(-6,32);g.stroke();
+  g.strokeStyle='#E6ECF5';g.lineWidth=1.3;g.beginPath();g.moveTo(-6,-32);g.lineTo(-6-drag,0);g.lineTo(-6,32);g.stroke();
+  g.strokeStyle='#7FB069';g.lineWidth=6;g.beginPath();g.moveTo(-14,8);g.lineTo(8,0);g.stroke();
+  const har=S.lage==='sikta';if(har){g.save();g.translate(34-drag,0);g.rotate(-rot);g.restore();pil(34-drag,0,0)}
+  g.restore();
+}
+function uggla(u){const o=ugglaPos(u),f=Math.sin(S.tid*9)*12;g.save();g.translate(o.x,o.y);g.scale(o.v<0?-1:1,1);poly([[-6,-4],[-40,-10-f],[-28,8-f*.4]],'#6B5A4A');poly([[6,-4],[40,-10-f],[28,8-f*.4]],'#6B5A4A');poly([[-13,-14],[-13,-22],[-5,-16],[5,-16],[13,-22],[13,-14],[9,18],[-9,18]],'#8B7760');ruta(-9,-12,7,7,'#FFC46B');ruta(3,-12,7,7,'#FFC46B');ruta(-6,-10,3,4,'#07090D');ruta(5,-10,3,4,'#07090D');poly([[-3,-4],[3,-4],[0,3]],'#E88A3A');if(S.ugglaKaka){g.translate(0,24);kaka()}g.restore()}
+function siktlinje(u){
+  const a=S.sikte;if(!a)return;const m=mynning(),p={...m,vx:a.vx,vy:a.vy},n=S.by.barn?420:62;
+  for(let i=1;i<n;i++){p.vx+=u.vind*DT;p.vy+=G*DT;p.x+=p.vx*DT;p.y+=p.vy*DT;if(p.y>0||(S.by.barn&&p.vy>0&&p.y>u.topp))break;if(i%7===0){g.globalAlpha=S.by.barn?.85:1-i/n;ruta(p.x-3,p.y-3,6,6,'#FFC46B')}}
+  g.globalAlpha=1;
+}
+function rita(){
+  himmel();const z=S.cam.z,my=markY();
+  berg(.08,my,H*.34,210,'#182743',1);berg(.18,my,H*.2,130,'#13203A',5);berg(.38,my+4,H*.11,38,'#0F1A30',9);
+  ruta(0,my,W,H,'#A9B9D4');ruta(0,my+20*z,W,H,'#8FA2C2');ruta(0,my+70*z,W,H,'#7488AC');
+  g.save();g.translate(W/2,my);g.scale(z,z);g.translate(-S.cam.x,0);
+  const v=W/2/z+320,syns=x=>Math.abs(x-S.cam.x)<v+(120);
+  for(const[x,h]of S.by.trad)if(syns(x))gran(x,h);
+  for(const u of S.by.hus)if(syns(u.x))hus(u);
+  for(const s of S.by.gubbar)if(syns(s.x))snogubbe(s);
+  for(const f of S.fast)if(syns(f.x))pil(f.x,f.y,f.rot);
+  const u=S.by.hus[Math.min(S.i,23)];
+  if(S.spar&&['vanta','sikta'].includes(S.lage)){g.globalAlpha=.4;for(const[x,y]of S.spar)ruta(x-2,y-2,4,4,'#E6ECF5');g.globalAlpha=1}
+  if(S.lage==='sikta'||S.lage==='vanta'||S.lage==='flyg'){const x=u.x+u.cx,y=u.topp-34+Math.sin(S.tid*4)*5;poly([[x-9,y-10],[x+9,y-10],[x,y+4]],'#FFC46B')}
+  if(u.uggla&&['sikta','vanta','flyg'].includes(S.lage))uggla(u);
+  ballong();if(S.lage==='sikta')siktlinje(u);
+  if(S.flyg)pil(S.flyg.x,S.flyg.y,Math.atan2(S.flyg.vy,S.flyg.vx));
+  for(const p of S.partiklar){g.globalAlpha=Math.min(1,p.liv*1.5);ruta(p.x-p.s/2,p.y-p.s/2,p.s,p.s,p.farg)}g.globalAlpha=1;
+  g.restore();
+  if(S.flyg){const[x,y]=skarm(S.flyg.x,S.flyg.y);if(y<0){const a=klamp(x,20,W-20);poly([[a-10,22],[a+10,22],[a,6]],'#FFC46B')}}
+}
+let senast=0;const camF={x:0};
+function snofall(dt){
+  const u=S.by.hus[Math.min(S.i,23)],vi=S.lage==='final'?0:u.vind,dx=(S.cam.x-camF.x)*S.cam.z;camF.x=S.cam.x;g.fillStyle='#E6ECF5';
+  for(const f of S.flingor){f[1]+=(34+34*f[2])*dt;f[0]+=(vi*.9*f[2]+Math.sin(S.tid+f[2]*20)*9)*dt-(Math.abs(dx)<300?dx*f[2]*.8:0);if(f[1]>H)f[1]=-5;f[0]=(f[0]%W+W)%W;g.globalAlpha=.35+f[2]*.35;const s=1.5+f[2]*2;g.fillRect(f[0],f[1],s,s)}g.globalAlpha=1;
+}
+function bild(t){const dt=Math.min(.05,(t-senast)/1000||0);senast=t;uppdatera(dt);rita();snofall(dt);requestAnimationFrame(bild)}
+matt();hem();requestAnimationFrame(bild);
+window.SKYTTEN={S,L,byggBy,steg,poang,mynning,skjut,borja,uppdatera,rita,finalen,protokoll,TAKT,VMAX,DT};
+}
+</script>
+</body>
+</html>
